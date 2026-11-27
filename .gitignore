@@ -13,12 +13,32 @@ build
 
 # Configuration files
 local.properties
+.env
+.env.*
+!.env.example
+!.env.*.example
+key.properties
+secrets.properties
 
 # macOS specific files
 .DS_Store
 
+# Build artifacts
+*.apk
+*.aab
+
+# Signing keys and certificates
+*.jks
+*.keystore
+*.key
+*.pem
+*.p8
+*.pk8
+*.p12
+*.pfx
+
 /app/client_secrets.json
 /app/src/main/assets/client_secrets.json
 /app/google-services.json
-*.jks
 app/standard/preview/*
+app/preview/*

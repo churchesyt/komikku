@@ -131,6 +131,18 @@ android {
         getByName("benchmark").res.srcDirs("src/debug/res")
     }
 
+    // KMK -->
+    // Use standard flavor for all variants
+    /*
+    flavorDimensions.add("default")
+    productFlavors {
+        create("standard") {
+            dimension = "default"
+        }
+    }
+     */
+    // KMK <--
+
     splits {
         abi {
             isEnable = true
