@@ -100,7 +100,7 @@ jobs:
           echo "BUILD_TYPE_NAME=$build_type_name" >> $GITHUB_OUTPUT
 
       - name: Create Tag '${{ steps.prepare_env.outputs.TAG_NAME }}'
-        if: ${{ github.ref }} == "refs/heads/master"
+        if: github.ref == 'refs/heads/master'
         run: |
           git tag "${{ steps.prepare_env.outputs.TAG_NAME }}"
           git push origin "${{ steps.prepare_env.outputs.TAG_NAME }}"
@@ -133,31 +133,46 @@ jobs:
           distribution: temurin
 
       - name: Write google-services.json (if present)
+        id: firebase
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           set -e
-          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
-            printf '%s' "${{ secrets.GOOGLE_SERVICES_JSON }}" > app/google-services.json
+          if [ -n "$GOOGLE_SERVICES_JSON" ] &&
+            printf '%s' "$GOOGLE_SERVICES_JSON" | jq -e 'any(.client[]?; .client_info.android_client_info.package_name == "app.komikku.beta")' > /dev/null 2>&1; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
             echo "Wrote app/google-services.json"
           else
-            echo "GOOGLE_SERVICES_JSON secret not set or empty; skipping"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Firebase has no valid client configuration for app.komikku.beta; building without telemetry"
           fi
 
       - name: Write client_secrets.json (if present)
+        env:
+          GOOGLE_CLIENT_SECRETS_JSON: ${{ secrets.GOOGLE_CLIENT_SECRETS_JSON }}
         run: |
           set -e
-          mkdir -p app/src/main/assets
-          if [ -n "${{ secrets.GOOGLE_CLIENT_SECRETS_JSON }}" ]; then
-            printf '%s' "${{ secrets.GOOGLE_CLIENT_SECRETS_JSON }}" > app/src/main/assets/client_secrets.json
+          if [ -n "$GOOGLE_CLIENT_SECRETS_JSON" ]; then
+            if ! printf '%s' "$GOOGLE_CLIENT_SECRETS_JSON" | jq -e 'type == "object" and ((.installed // .web // {}) | (.client_id | type == "string" and length > 0))' > /dev/null 2>&1; then
+              echo "::error::GOOGLE_CLIENT_SECRETS_JSON must contain a Google OAuth client JSON"
+              exit 1
+            fi
+            mkdir -p app/src/main/assets
+            printf '%s' "$GOOGLE_CLIENT_SECRETS_JSON" > app/src/main/assets/client_secrets.json
             echo "Wrote app/src/main/assets/client_secrets.json"
           else
             echo "GOOGLE_CLIENT_SECRETS_JSON secret not set or empty; skipping"
           fi
 
       - name: Write release keystore
-        if: ${{ secrets.SIGNING_KEY != '' }}
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: |
           set -e
-          printf '%s' '${{ secrets.SIGNING_KEY }}' | base64 --decode > app/release-keystore.jks
+          if [ -n "$SIGNING_KEY" ]; then
+            printf '%s' "$SIGNING_KEY" | base64 --decode > app/release-keystore.jks
+          fi
 
       - name: Set up gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
@@ -165,23 +180,22 @@ jobs:
       - name: Check code format
         run: ./gradlew spotlessCheck
 
-      - name: Build app (with telemetry)
-        if: ${{ secrets.GOOGLE_SERVICES_JSON != '' && secrets.GOOGLE_CLIENT_SECRETS_JSON != '' }}
-        run: ./gradlew assemblePreview -Pinclude-telemetry -Penable-updater
+      - name: Build app
+        shell: bash
         env:
-          RELEASE_KEYSTORE_FILE: ${{ github.workspace }}/app/release-keystore.jks
+          ENABLE_TELEMETRY: ${{ steps.firebase.outputs.enabled }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-
-      - name: Build app (no telemetry)
-        if: ${{ secrets.GOOGLE_SERVICES_JSON == '' || secrets.GOOGLE_CLIENT_SECRETS_JSON == '' }}
-        run: ./gradlew assemblePreview -Penable-updater
-        env:
-          RELEASE_KEYSTORE_FILE: ${{ github.workspace }}/app/release-keystore.jks
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          args=(assemblePreview -Penable-updater)
+          if [ -f app/release-keystore.jks ]; then
+            export RELEASE_KEYSTORE_FILE="$GITHUB_WORKSPACE/app/release-keystore.jks"
+          fi
+          if [ "$ENABLE_TELEMETRY" = true ]; then
+            args+=(-Pinclude-telemetry)
+          fi
+          ./gradlew "${args[@]}"
 
       - name: Run unit tests
         run: ./gradlew testReleaseUnitTest
