@@ -18,7 +18,7 @@ class DoujinTrackerApi(
     suspend fun login(username: String, password: String): LoginResponse {
         val payload = """{"username":"$username","password":"$password"}"""
         val request = Request.Builder()
-            .url("$baseUrl/auth/login")
+            .url("$BASE_URL/auth/login")
             .post(payload.toRequestBody(jsonMime))
             .header("Content-Type", "application/json")
             .build()
@@ -33,7 +33,7 @@ class DoujinTrackerApi(
     suspend fun refreshSession(refreshToken: String): LoginResponse {
         val payload = """{"refreshToken":"$refreshToken"}"""
         val request = Request.Builder()
-            .url("$baseUrl/auth/refresh")
+            .url("$BASE_URL/auth/refresh")
             .post(payload.toRequestBody(jsonMime))
             .header("Content-Type", "application/json")
             .build()
@@ -47,7 +47,7 @@ class DoujinTrackerApi(
 
     suspend fun getTitles(token: String): TitlesResponse {
         val request = Request.Builder()
-            .url("$baseUrl/tracker/titles")
+            .url("$BASE_URL/tracker/titles")
             .get()
             .header("Authorization", "Bearer $token")
             .build()
@@ -61,7 +61,7 @@ class DoujinTrackerApi(
 
     suspend fun addTitle(token: String, requestBody: AddTitleRequest): AddTitleResponse {
         val request = Request.Builder()
-            .url("$baseUrl/tracker/add")
+            .url("$BASE_URL/tracker/add")
             .post(json.encodeToString(AddTitleRequest.serializer(), requestBody).toRequestBody(jsonMime))
             .header("Authorization", "Bearer $token")
             .header("Content-Type", "application/json")
@@ -76,7 +76,7 @@ class DoujinTrackerApi(
 
     suspend fun updateTitle(token: String, titleId: String, requestBody: UpdateTitleRequest) {
         val request = Request.Builder()
-            .url("$baseUrl/tracker/$titleId")
+            .url("$BASE_URL/tracker/$titleId")
             .patch(json.encodeToString(UpdateTitleRequest.serializer(), requestBody).toRequestBody(jsonMime))
             .header("Authorization", "Bearer $token")
             .header("Content-Type", "application/json")
@@ -87,7 +87,7 @@ class DoujinTrackerApi(
 
     suspend fun deleteTitle(token: String, titleId: String) {
         val request = Request.Builder()
-            .url("$baseUrl/tracker/$titleId")
+            .url("$BASE_URL/tracker/$titleId")
             .delete()
             .header("Authorization", "Bearer $token")
             .build()
@@ -97,7 +97,7 @@ class DoujinTrackerApi(
 
     companion object {
         // Emulator localhost mapping; swap to your production bridge URL when needed.
-        const val baseUrl = "https://doujin-tracker-bridge.onrender.com"
+        const val BASE_URL = "https://doujin-tracker-bridge.onrender.com"
     }
 }
 

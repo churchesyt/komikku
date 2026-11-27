@@ -7,19 +7,19 @@ import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.DeletableTracker
 import eu.kanade.tachiyomi.data.track.model.TrackMangaMetadata
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
-import kotlinx.coroutines.delay
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.net.SocketTimeoutException
-import kotlin.math.absoluteValue
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.injectLazy
+import java.net.SocketTimeoutException
+import kotlin.math.absoluteValue
 import tachiyomi.domain.track.model.Track as DomainTrack
 
 class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTracker {
@@ -231,11 +231,11 @@ class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTrac
         else -> PLAN_TO_READ
     }
 
-    private fun trackUrl(titleId: String): String = "${DoujinTrackerApi.baseUrl}/tracker/$titleId"
+    private fun trackUrl(titleId: String): String = "${DoujinTrackerApi.BASE_URL}/tracker/$titleId"
 
     private fun String?.titleIdFromUrl(): String? {
         if (this.isNullOrBlank()) return null
-        if (!startsWith("${DoujinTrackerApi.baseUrl}/tracker/")) return null
+        if (!startsWith("${DoujinTrackerApi.BASE_URL}/tracker/")) return null
         return substringAfterLast("/").ifBlank { null }
     }
 
