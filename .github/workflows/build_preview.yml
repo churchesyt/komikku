@@ -165,14 +165,25 @@ jobs:
             echo "GOOGLE_CLIENT_SECRETS_JSON secret not set or empty; skipping"
           fi
 
-      - name: Write release keystore
+      # KMK -->
+      - name: Configure required preview signing
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -e
-          if [ -n "$SIGNING_KEY" ]; then
-            printf '%s' "$SIGNING_KEY" | base64 --decode > app/release-keystore.jks
-          fi
+          for var in SIGNING_KEY RELEASE_KEYSTORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Missing preview signing configuration: $var"
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s' "$SIGNING_KEY" | base64 --decode > app/release-keystore.jks
+          test -s app/release-keystore.jks
+      # KMK <--
 
       - name: Set up gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
@@ -184,14 +195,14 @@ jobs:
         shell: bash
         env:
           ENABLE_TELEMETRY: ${{ steps.firebase.outputs.enabled }}
+          # KMK -->
+          RELEASE_KEYSTORE_FILE: ${{ github.workspace }}/app/release-keystore.jks
+          # KMK <--
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           args=(assemblePreview -Penable-updater)
-          if [ -f app/release-keystore.jks ]; then
-            export RELEASE_KEYSTORE_FILE="$GITHUB_WORKSPACE/app/release-keystore.jks"
-          fi
           if [ "$ENABLE_TELEMETRY" = true ]; then
             args+=(-Pinclude-telemetry)
           fi
