@@ -7,6 +7,11 @@ on:
   push:
     branches:
       - master
+    # KMK -->
+    paths-ignore:
+      - '.github/workflows/build_push.yml'
+      - '.github/workflows/build_preview.yml'
+    # KMK <--
 
 #  push:
 #    branches:

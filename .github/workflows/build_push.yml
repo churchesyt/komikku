@@ -37,12 +37,22 @@ jobs:
           java-version-file: .github/.java-version
           distribution: temurin
 
-      - name: Write google-services.json
-        uses: DamianReeves/write-file-action@6929a9a6d1807689191dcc8bbe62b54d70a32b42 # v1.3
-        with:
-          path: app/google-services.json
-          contents: ${{ secrets.GOOGLE_SERVICES_JSON }}
-          write-mode: overwrite
+      # KMK -->
+      - name: Write google-services.json (if valid for preview)
+        id: firebase
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -e
+          if [ -n "$GOOGLE_SERVICES_JSON" ] &&
+            printf '%s' "$GOOGLE_SERVICES_JSON" | jq -e 'any(.client[]?; .client_info.android_client_info.package_name == "app.komikku.beta")' > /dev/null 2>&1; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Firebase has no valid client configuration for app.komikku.beta; building without telemetry"
+          fi
+      # KMK <--
 
       - name: Write client_secrets.json
         uses: DamianReeves/write-file-action@6929a9a6d1807689191dcc8bbe62b54d70a32b42 # v1.3
@@ -57,8 +67,18 @@ jobs:
       - name: Check code format
         run: ./gradlew spotlessCheck
 
+      # KMK -->
       - name: Build app
-        run: ./gradlew assemblePreview -Pinclude-telemetry -Penable-updater
+        shell: bash
+        env:
+          ENABLE_TELEMETRY: ${{ steps.firebase.outputs.enabled }}
+        run: |
+          args=(assemblePreview -Penable-updater)
+          if [ "$ENABLE_TELEMETRY" = true ]; then
+            args+=(-Pinclude-telemetry)
+          fi
+          ./gradlew "${args[@]}"
+      # KMK <--
 
       - name: Run unit tests
         id: unit_tests
