@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.track.doujin
 
+// KMK -->
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.Track
@@ -7,6 +8,7 @@ import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.DeletableTracker
 import eu.kanade.tachiyomi.data.track.model.TrackMangaMetadata
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
+import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
@@ -14,13 +16,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.manga.interactor.GetManga
-import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.injectLazy
 import java.net.SocketTimeoutException
 import kotlin.math.absoluteValue
 import tachiyomi.domain.track.model.Track as DomainTrack
+// KMK <--
 
 class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTracker {
 
@@ -38,6 +41,9 @@ class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTrac
 
     private val api by lazy { DoujinTrackerApi(client) }
     private val getManga: GetManga by injectLazy()
+    // KMK -->
+    private val getChaptersByMangaId: GetChaptersByMangaId by injectLazy()
+    // KMK <--
     private val json: Json by injectLazy()
 
     override fun getLogo() = R.drawable.brand_suwayomi
@@ -78,17 +84,9 @@ class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTrac
         val titleId = track.tracking_url.titleIdFromUrl()
 
         if (titleId == null) {
-            // Not yet created remotely; create then continue with local track info.
-            val manga = getManga.await(track.manga_id)
-            val created = withAuthorizedToken { token ->
-                api.addTitle(
-                    token,
-                    buildAddTitleRequest(track, mapStatusToApi(track.status), manga),
-                )
-            }
-            track.remote_id = created.id.hashCode().toLong().absoluteValue
-            track.tracking_url = trackUrl(created.id)
-            return track
+            // KMK -->
+            return createTitle(track, track.status)
+            // KMK <--
         }
 
         withAuthorizedToken { token ->
@@ -111,19 +109,9 @@ class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTrac
             return refresh(track)
         }
 
-        val status = if (hasReadChapters) READING else PLAN_TO_READ
-        val manga = getManga.await(track.manga_id)
-        val created = withAuthorizedToken { token ->
-            api.addTitle(
-                token,
-                buildAddTitleRequest(track, mapStatusToApi(status), manga),
-            )
-        }
-
-        track.status = status
-        track.remote_id = created.id.hashCode().toLong().absoluteValue
-        track.tracking_url = trackUrl(created.id)
-        return track
+        // KMK -->
+        return createTitle(track, if (hasReadChapters) READING else PLAN_TO_READ)
+        // KMK <--
     }
 
     override suspend fun search(query: String): List<TrackSearch> {
@@ -239,30 +227,53 @@ class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTrac
         return substringAfterLast("/").ifBlank { null }
     }
 
-    private fun buildAddTitleRequest(track: Track, status: String, manga: Manga?): AddTitleRequest {
-        val genres = manga?.genre
-            ?.filter { it.isNotBlank() }
-            ?.joinToString(", ")
-            ?.takeIf { it.isNotBlank() }
-
-        return AddTitleRequest(
-            title = track.title,
-            author = manga?.author,
-            circle = manga?.artist,
-            parody = genres,
-            description = manga?.description,
-            coverUrl = manga?.thumbnailUrl,
-            status = status,
+    // KMK -->
+    private suspend fun createTitle(track: Track, status: Long): Track {
+        val manga = checkNotNull(getManga.await(track.manga_id))
+        val tags = manga.genre.orEmpty()
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .takeIf { it.isNotEmpty() }
+        val totalChapters = if (manga.ogStatus == SManga.COMPLETED.toLong()) {
+            getChaptersByMangaId.await(manga.id)
+                .maxOfOrNull { it.chapterNumber }
+                ?.toInt()
+                ?.takeIf { it > 0 }
+        } else {
+            null
+        }
+        val request = AddTitleRequest(
+            title = manga.ogTitle,
+            author = manga.author,
+            circle = manga.artist,
+            tags = tags,
+            description = manga.description,
+            coverUrl = manga.thumbnailUrl,
+            status = mapStatusToApi(status),
             progress = track.last_chapter_read.toInt(),
-            sourceId = manga?.url,
+            totalChapters = totalChapters,
+            sourceId = manga.url,
         )
+        val created = withAuthorizedToken(retryOnTimeout = false) { token -> api.addTitle(token, request) }
+        track.title = request.title
+        track.status = status
+        track.total_chapters = totalChapters?.toLong() ?: 0L
+        track.remote_id = created.id.hashCode().toLong().absoluteValue
+        track.tracking_url = trackUrl(created.id)
+        return track
     }
 
-    private suspend fun <T> withAuthorizedToken(block: suspend (token: String) -> T): T {
+    private suspend fun <T> withAuthorizedToken(
+        retryOnTimeout: Boolean = true,
+        block: suspend (token: String) -> T,
+    ): T {
         val session = getSession()
+        val request: suspend (String) -> T = { token ->
+            if (retryOnTimeout) withTimeoutRetry { block(token) } else block(token)
+        }
 
         return try {
-            withTimeoutRetry { block(session.accessToken) }
+            request(session.accessToken)
         } catch (error: Throwable) {
             if (!error.isUnauthorized()) throw error
 
@@ -273,9 +284,10 @@ class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTrac
                 accessToken = refreshed.token,
                 refreshToken = refreshed.refreshToken ?: refreshToken,
             )
-            withTimeoutRetry { block(refreshed.token) }
+            request(refreshed.token)
         }
     }
+    // KMK <--
 
     private suspend fun <T> withTimeoutRetry(block: suspend () -> T): T {
         return try {

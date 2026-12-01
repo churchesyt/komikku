@@ -820,14 +820,18 @@ data class TrackerSearchScreen(
                 screenModel.registerTracking(selected)
                 navigator.pop()
             },
-            onCreateManualEntry = { private ->
-                screenModel.createManualEntry(textFieldState.text.toString(), private)
-                navigator.pop()
+            // KMK -->
+            onCreateManualEntry = if (screenModel.supportsManualCreate) {
+                {
+                    screenModel.createManualEntry()
+                    navigator.pop()
+                }
+            } else {
+                null
             },
+            // KMK <--
             onDismissRequest = navigator::pop,
             supportsPrivateTracking = screenModel.supportsPrivateTracking,
-            supportsManualCreate = screenModel.supportsManualCreate,
-            manualCreateLabel = screenModel.manualCreateLabel,
         )
     }
 
@@ -840,11 +844,6 @@ data class TrackerSearchScreen(
 
         val supportsPrivateTracking = tracker.supportsPrivateTracking
         val supportsManualCreate = tracker is DoujinTracker
-        val manualCreateLabel = if (supportsManualCreate) {
-            "Create manual entry in Doujin Tracker"
-        } else {
-            ""
-        }
 
         init {
             // Run search on first launch
@@ -879,15 +878,14 @@ data class TrackerSearchScreen(
             screenModelScope.launchNonCancellable { tracker.register(item, mangaId) }
         }
 
-        fun createManualEntry(query: String, private: Boolean) {
-            val normalizedTitle = query.sanitize().ifBlank { return }
+        // KMK -->
+        fun createManualEntry() {
             val item = TrackSearch.create(tracker.id).apply {
-                title = normalizedTitle
-                tracking_url = "doujin://new"
-                this.private = private
+                tracking_url = ""
             }
             registerTracking(item)
         }
+        // KMK <--
 
         fun updateSelection(selected: TrackSearch) {
             mutableState.update { it.copy(selected = selected) }

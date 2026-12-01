@@ -1,5 +1,6 @@
 package eu.kanade.presentation.track
 
+// KMK -->
 import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -77,6 +78,7 @@ import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
@@ -86,6 +88,7 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.plus
 import tachiyomi.presentation.core.util.runOnEnterKeyPressed
 import tachiyomi.presentation.core.util.secondaryItemAlpha
+// KMK <--
 
 @Composable
 fun TrackerSearch(
@@ -95,11 +98,11 @@ fun TrackerSearch(
     selected: TrackSearch?,
     onSelectedChange: (TrackSearch) -> Unit,
     onConfirmSelection: (private: Boolean) -> Unit,
-    onCreateManualEntry: (private: Boolean) -> Unit = {},
+    // KMK -->
+    onCreateManualEntry: (() -> Unit)? = null,
+    // KMK <--
     onDismissRequest: () -> Unit,
     supportsPrivateTracking: Boolean,
-    supportsManualCreate: Boolean = false,
-    manualCreateLabel: String = "",
 ) {
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
@@ -207,22 +210,22 @@ fun TrackerSearch(
             val availableTracks = queryResult.getOrNull()
             if (availableTracks != null) {
                 if (availableTracks.isEmpty()) {
-                    Column(
+                    // KMK -->
+                    EmptyScreen(
+                        stringRes = MR.strings.no_results_found,
                         modifier = Modifier.padding(innerPadding),
-                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-                    ) {
-                        EmptyScreen(stringRes = MR.strings.no_results_found)
-                        if (supportsManualCreate && state.text.isNotEmpty()) {
-                            Button(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = MaterialTheme.padding.medium),
-                                onClick = { onCreateManualEntry(false) },
-                            ) {
-                                Text(text = manualCreateLabel)
+                        help = {
+                            if (onCreateManualEntry != null) {
+                                Button(
+                                    modifier = Modifier.padding(top = MaterialTheme.padding.medium),
+                                    onClick = onCreateManualEntry,
+                                ) {
+                                    Text(stringResource(KMR.strings.doujin_tracker_create_entry))
+                                }
                             }
-                        }
-                    }
+                        },
+                    )
+                    // KMK <--
                 } else {
                     ScrollbarLazyColumn(
                         contentPadding = innerPadding + PaddingValues(vertical = 12.dp),

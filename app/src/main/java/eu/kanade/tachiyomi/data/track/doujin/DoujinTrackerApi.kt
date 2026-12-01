@@ -137,6 +137,9 @@ data class AddTitleRequest(
     val author: String? = null,
     val circle: String? = null,
     val parody: String? = null,
+    // KMK -->
+    val tags: List<String>? = null,
+    // KMK <--
     val event: String? = null,
     val description: String? = null,
     val pages: Int? = null,
