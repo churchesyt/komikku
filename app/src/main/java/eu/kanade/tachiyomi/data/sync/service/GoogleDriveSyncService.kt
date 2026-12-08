@@ -274,8 +274,8 @@ class GoogleDriveService(private val context: Context) {
      * and setting up the service using the obtained tokens.
      */
     private fun initGoogleDriveService() {
-        val accessToken = syncPreferences.googleDriveAccessToken().get()
-        val refreshToken = syncPreferences.googleDriveRefreshToken().get()
+        val accessToken = syncPreferences.googleDriveAccessToken.get()
+        val refreshToken = syncPreferences.googleDriveRefreshToken.get()
 
         if (accessToken == "" || refreshToken == "") {
             driveService = null
@@ -324,7 +324,7 @@ class GoogleDriveService(private val context: Context) {
             .build()
     }
     internal suspend fun refreshToken() = withIOContext {
-        val refreshToken = syncPreferences.googleDriveRefreshToken().get()
+        val refreshToken = syncPreferences.googleDriveRefreshToken.get()
 
         val secrets = clientSecretsOrNull()
             ?: throw Exception("Google Drive OAuth is not configured for this build")
@@ -345,7 +345,7 @@ class GoogleDriveService(private val context: Context) {
             credential.refreshToken()
             val newAccessToken = credential.accessToken
             // Save the new access token
-            syncPreferences.googleDriveAccessToken().set(newAccessToken)
+            syncPreferences.googleDriveAccessToken.set(newAccessToken)
             setupGoogleDriveService(newAccessToken, credential.refreshToken)
         } catch (e: TokenResponseException) {
             if (e.details.error == "invalid_grant") {
@@ -432,17 +432,21 @@ class GoogleDriveService(private val context: Context) {
 
             // Save the access token and refresh token
             val accessToken = tokenResponse.accessToken
+            // KMK -->
             val refreshToken = tokenResponse.refreshToken
-                ?: syncPreferences.googleDriveRefreshToken().get()
+                ?: syncPreferences.googleDriveRefreshToken.get()
 
             if (refreshToken.isBlank()) {
                 throw IllegalStateException("No refresh token returned. Revoke Google access and sign in again")
             }
+            // KMK <--
 
             // Save the tokens to SyncPreferences
-            syncPreferences.googleDriveAccessToken().set(accessToken)
-            syncPreferences.googleDriveRefreshToken().set(refreshToken)
-            syncPreferences.syncService().set(SyncManager.SyncService.GOOGLE_DRIVE.value)
+            syncPreferences.googleDriveAccessToken.set(accessToken)
+            syncPreferences.googleDriveRefreshToken.set(refreshToken)
+            // KMK -->
+            syncPreferences.syncService.set(SyncManager.SyncService.GOOGLE_DRIVE.value)
+            // KMK <--
 
             setupGoogleDriveService(accessToken, refreshToken)
             initGoogleDriveService()
