@@ -247,4 +247,6 @@
     <!-- KMK -->
     <string name="doujin_tracker_create_entry">Create entry in Doujin Tracker</string>
     <!-- KMK -->
+    <string name="action_pause_tracker_after_reading">Pause tracker updates after reading</string>
+    <string name="action_resume_tracker_after_reading">Resume tracker updates after reading</string>
 </resources>

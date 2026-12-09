@@ -1430,6 +1430,9 @@ class ReaderViewModel @JvmOverloads constructor(
         if (!trackPreferences.autoUpdateTrack.get()) return
 
         val manga = manga ?: return
+        // KMK -->
+        if (trackPreferences.pauseTrackAfterReading(manga).get()) return
+        // KMK <--
         val context = Injekt.get<Application>()
 
         viewModelScope.launchNonCancellable {

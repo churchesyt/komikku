@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
+import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
@@ -28,17 +29,21 @@ import eu.kanade.tachiyomi.ui.browse.source.feed.SourceFeedScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
 import kotlinx.collections.immutable.persistentListOf
+import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.active
+import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 @Composable
 fun MangaToolbar(
-    title: String,
+    // KMK -->
+    manga: Manga,
+    // KMK <--
     hasFilters: Boolean,
     navigateUp: () -> Unit,
     onClickFilter: () -> Unit,
@@ -80,6 +85,10 @@ fun MangaToolbar(
         screen is SourceFeedScreen || screen is BrowseSourceScreen
     }
     val isHomeEnabled = Injekt.get<UiPreferences>().showHomeOnRelatedMangas.get()
+    val trackPreferences = remember { Injekt.get<TrackPreferences>() }
+    val pauseTrackAfterReading = remember(manga.source, manga.url) { trackPreferences.pauseTrackAfterReading(manga) }
+    val isTrackingPaused by pauseTrackAfterReading.collectAsState()
+    val isAutoTrackEnabled by trackPreferences.autoUpdateTrack.collectAsState()
     // KMK <--
 
     val isActionMode = actionModeCounter > 0
@@ -88,7 +97,9 @@ fun MangaToolbar(
             if (isActionMode) {
                 AppBarTitle(actionModeCounter.toString())
             } else {
-                AppBarTitle(title, modifier = Modifier.alpha(titleAlphaProvider()))
+                // KMK -->
+                AppBarTitle(manga.title, modifier = Modifier.alpha(titleAlphaProvider()))
+                // KMK <--
             }
         },
         modifier = modifier,
@@ -235,6 +246,22 @@ fun MangaToolbar(
                     }
                     // SY <--
                     // KMK -->
+                    if (isAutoTrackEnabled || isTrackingPaused) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(
+                                    if (isTrackingPaused) {
+                                        KMR.strings.action_resume_tracker_after_reading
+                                    } else {
+                                        KMR.strings.action_pause_tracker_after_reading
+                                    },
+                                ),
+                                onClick = {
+                                    if (isTrackingPaused) pauseTrackAfterReading.delete() else pauseTrackAfterReading.set(true)
+                                },
+                            ),
+                        )
+                    }
                     if (onOpenMangaFolder != null) {
                         add(
                             AppBar.OverflowAction(
