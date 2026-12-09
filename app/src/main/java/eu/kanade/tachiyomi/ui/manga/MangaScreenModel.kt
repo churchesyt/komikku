@@ -1379,6 +1379,9 @@ class MangaScreenModel(
             if (!read || successState?.hasLoggedInTrackers == false || autoTrackState == AutoTrackState.NEVER) {
                 return@launchIO
             }
+            // KMK -->
+            if (successState?.manga?.let(trackPreferences::isTrackProgressPaused) == true) return@launchIO
+            // KMK <--
 
             refreshTrackers()
 

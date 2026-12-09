@@ -859,7 +859,10 @@ class ReaderViewModel @JvmOverloads constructor(
     private suspend fun updateChapterProgressOnComplete(readerChapter: ReaderChapter) {
         readerChapter.chapter.read = true
         // SY -->
-        if (manga?.isEhBasedManga() == true) {
+        // KMK -->
+        val manga = manga
+        if (manga != null && manga.isEhBasedManga() && !trackPreferences.isTrackProgressPaused(manga)) {
+            // KMK <--
             viewModelScope.launchNonCancellable {
                 val chapterUpdates = unfilteredChapterList
                     .filter { it.sourceOrder > readerChapter.chapter.source_order }
@@ -1431,7 +1434,7 @@ class ReaderViewModel @JvmOverloads constructor(
 
         val manga = manga ?: return
         // KMK -->
-        if (trackPreferences.pauseTrackAfterReading(manga.source, manga.url).get()) return
+        if (trackPreferences.isTrackProgressPaused(manga)) return
         // KMK <--
         val context = Injekt.get<Application>()
 

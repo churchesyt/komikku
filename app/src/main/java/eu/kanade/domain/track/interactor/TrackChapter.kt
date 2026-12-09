@@ -4,6 +4,7 @@ import android.content.Context
 import eu.kanade.domain.track.model.toDbTrack
 import eu.kanade.domain.track.model.toDomainTrack
 import eu.kanade.domain.track.service.DelayedTrackingUpdateJob
+import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.track.store.DelayedTrackingStore
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.mdlist.MdList
@@ -13,6 +14,7 @@ import kotlinx.coroutines.awaitAll
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.withNonCancellableContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.InsertTrack
 
@@ -21,6 +23,10 @@ class TrackChapter(
     private val trackerManager: TrackerManager,
     private val insertTrack: InsertTrack,
     private val delayedTrackingStore: DelayedTrackingStore,
+    // KMK -->
+    private val getManga: GetManga,
+    private val trackPreferences: TrackPreferences,
+    // KMK <--
 ) {
 
     /**
@@ -32,6 +38,13 @@ class TrackChapter(
         withNonCancellableContext {
             val tracks = getTracks.await(mangaId)
             if (tracks.isEmpty()) return@withNonCancellableContext
+            // KMK -->
+            val manga = getManga.await(mangaId) ?: return@withNonCancellableContext
+            if (trackPreferences.isTrackProgressPaused(manga)) {
+                tracks.forEach { delayedTrackingStore.remove(it.id) }
+                return@withNonCancellableContext
+            }
+            // KMK <--
 
             tracks.mapNotNull { track ->
                 val service = trackerManager.get(track.trackerId)

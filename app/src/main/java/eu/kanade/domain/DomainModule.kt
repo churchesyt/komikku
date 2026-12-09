@@ -152,14 +152,18 @@ class DomainModule : InjektModule {
         addFactory { GetApplicationRelease(get()) }
 
         addSingletonFactory<TrackRepository> { TrackRepositoryImpl(get()) }
-        addFactory { TrackChapter(get(), get(), get(), get()) }
+        // KMK -->
+        addFactory { TrackChapter(get(), get(), get(), get(), get(), get()) }
+        // KMK <--
         addFactory { AddTracks(get(), get(), get(), get()) }
         addFactory { RefreshTracks(get(), get(), get(), get()) }
         addFactory { DeleteTrack(get()) }
         addFactory { GetTracksPerManga(get(), get()) }
         addFactory { GetTracks(get()) }
         addFactory { InsertTrack(get()) }
-        addFactory { SyncChapterProgressWithTrack(get(), get(), get()) }
+        // KMK -->
+        addFactory { SyncChapterProgressWithTrack(get(), get(), get(), get(), get()) }
+        // KMK <--
 
         addSingletonFactory<ChapterRepository> { ChapterRepositoryImpl(get()) }
         addFactory { GetChapter(get()) }
