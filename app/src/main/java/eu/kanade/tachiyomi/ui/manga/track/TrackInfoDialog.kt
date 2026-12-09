@@ -48,6 +48,7 @@ import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.track.interactor.RefreshTracks
+import eu.kanade.domain.track.interactor.TrackChapter
 import eu.kanade.domain.track.model.toDbTrack
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
@@ -88,6 +89,8 @@ import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
+import tachiyomi.domain.chapter.interactor.GetMergedChaptersByMangaId
 import tachiyomi.domain.manga.interactor.GetFlatMetadataById
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.GetMergedReferencesById
@@ -233,7 +236,12 @@ data class TrackInfoDialogHomeScreen(
                                     enabled = isGloballyEnabled,
                                     role = Role.Switch,
                                     onValueChange = { enabled ->
-                                        if (enabled) pauseTrack.delete() else pauseTrack.set(true)
+                                        if (enabled) {
+                                            pauseTrack.delete()
+                                            screenModel.catchUpTracking()
+                                        } else {
+                                            pauseTrack.set(true)
+                                        }
                                     },
                                 ),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -302,6 +310,24 @@ data class TrackInfoDialogHomeScreen(
         }
 
         // KMK -->
+        fun catchUpTracking() {
+            screenModelScope.launchNonCancellable {
+                if (!trackPreferences.autoUpdateTrack.get()) return@launchNonCancellable
+
+                val chapters = if (sourceId == MERGED_SOURCE_ID) {
+                    Injekt.get<GetMergedChaptersByMangaId>().await(mangaId, dedupe = false, applyFilter = false)
+                } else {
+                    Injekt.get<GetChaptersByMangaId>().await(mangaId)
+                }
+                val lastChapterRead = chapters
+                    .filter { it.read && it.isRecognizedNumber }
+                    .maxOfOrNull { it.chapterNumber.toDouble() } ?: return@launchNonCancellable
+
+                Injekt.get<TrackChapter>().await(Injekt.get<Application>(), mangaId, lastChapterRead)
+                refreshTrackers(enhancedTrackersOnly = !trackPreferences.autoSyncProgressFromTrackers.get())
+            }
+        }
+
         private suspend fun getMangaForTracking(item: TrackItem): Manga? {
             if (sourceId != MERGED_SOURCE_ID) {
                 return getMangaById.await(mangaId)
@@ -400,11 +426,17 @@ data class TrackInfoDialogHomeScreen(
         }
         // SY <--
 
-        private suspend fun refreshTrackers() {
+        private suspend fun refreshTrackers(
+            // KMK -->
+            enhancedTrackersOnly: Boolean = true,
+            // KMK <--
+        ) {
             val refreshTracks = Injekt.get<RefreshTracks>()
             val context = Injekt.get<Application>()
 
-            refreshTracks.await(mangaId)
+            // KMK -->
+            refreshTracks.await(mangaId, enhancedTrackersOnly = enhancedTrackersOnly)
+                // KMK <--
                 .filter { it.first != null }
                 .forEach { (track, e) ->
                     logcat(LogPriority.ERROR, e) {

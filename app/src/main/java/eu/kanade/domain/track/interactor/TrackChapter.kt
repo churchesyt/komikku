@@ -62,9 +62,16 @@ class TrackChapter(
                         try {
                             val updatedTrack = service.refresh(track.toDbTrack())
                                 .toDomainTrack(idRequired = true)!!
-                                .copy(lastChapterRead = chapterNumber)
-                            service.update(updatedTrack.toDbTrack(), true)
-                            insertTrack.await(updatedTrack)
+                            // KMK -->
+                            val progress = if (chapterNumber > updatedTrack.lastChapterRead) {
+                                updatedTrack.copy(lastChapterRead = chapterNumber).also {
+                                    service.update(it.toDbTrack(), true)
+                                }
+                            } else {
+                                updatedTrack
+                            }
+                            insertTrack.await(progress)
+                            // KMK <--
                             delayedTrackingStore.remove(track.id)
                         } catch (e: Exception) {
                             delayedTrackingStore.add(track.id, chapterNumber)
