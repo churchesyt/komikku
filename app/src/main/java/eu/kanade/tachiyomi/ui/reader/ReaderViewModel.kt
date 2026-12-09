@@ -1431,7 +1431,7 @@ class ReaderViewModel @JvmOverloads constructor(
 
         val manga = manga ?: return
         // KMK -->
-        if (trackPreferences.pauseTrackAfterReading(manga).get()) return
+        if (trackPreferences.pauseTrackAfterReading(manga.source, manga.url).get()) return
         // KMK <--
         val context = Injekt.get<Application>()
 

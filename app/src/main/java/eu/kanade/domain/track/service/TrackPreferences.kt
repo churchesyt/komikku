@@ -6,7 +6,6 @@ import eu.kanade.tachiyomi.data.track.anilist.Anilist
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
-import tachiyomi.domain.manga.model.Manga
 
 class TrackPreferences(
     private val preferenceStore: PreferenceStore,
@@ -54,8 +53,8 @@ class TrackPreferences(
     val autoUpdateTrack: Preference<Boolean> = preferenceStore.getBoolean("pref_auto_update_manga_sync_key", true)
 
     // KMK -->
-    fun pauseTrackAfterReading(manga: Manga): Preference<Boolean> = preferenceStore.getBoolean(
-        Preference.appStateKey("pause_track_after_reading_${manga.source}_${manga.url}"),
+    fun pauseTrackAfterReading(sourceId: Long, mangaUrl: String): Preference<Boolean> = preferenceStore.getBoolean(
+        Preference.appStateKey("pause_track_after_reading_${sourceId}_$mangaUrl"),
         false,
     )
     // KMK <--
